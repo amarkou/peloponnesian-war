@@ -1,0 +1,66 @@
+name: build
+
+# Packages the double-click app for each system and attaches the zips to a release.
+# Runs when a release is published. Run by hand, it either does the same for an existing release tag,
+# or, with no tag, makes a trial build of the branch and keeps the zips with the run.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: A release tag to build and attach to, for example v1.1.0 (empty = a trial build of this branch)
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            asset: Peloponnesian-War-macOS-arm64.zip
+          - os: macos-15-intel
+            asset: Peloponnesian-War-macOS-intel.zip
+          - os: windows-latest
+            asset: Peloponnesian-War-Windows.zip
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      ASSET: ${{ matrix.asset }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag || github.ref }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt pyinstaller pillow
+      - name: Build the app
+        run: python build_app.py
+      - name: Check that the packaged app starts
+        run: python tests/check_app.py
+      - name: Zip it (macOS)
+        if: runner.os == 'macOS'
+        run: ditto -c -k --sequesterRsrc --keepParent "dist/Peloponnesian War.app" "$ASSET"
+      - name: Zip it (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: cd dist && 7z a "../$ASSET" "Peloponnesian War"
+      - name: Attach it to the release
+        if: env.TAG != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "$ASSET" --clobber
+      - name: Keep it with this run (a trial build)
+        if: env.TAG == ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+          retention-days: 7
