@@ -123,3 +123,7 @@ wrote them: after a rules change, older saves are ignored.
 `simulate.py` checks the rules' invariants after every turn and prints who won and how.
 `test_interface.py` plays through the screens the way a player would, including four whole wars,
 and writes its saves to a temporary folder. Neither opens a window. GitHub runs both on every push.
+
+## Licence
+
+[MIT](LICENSE): you may use, change and share this code, keeping the copyright notice.
