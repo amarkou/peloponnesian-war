@@ -1,3 +1,5 @@
+![The Peloponnesian War, 431-404 BC](screenshots/logo.png)
+
 # The Peloponnesian War, 431-404 BC
 
 [![tests](https://github.com/amarkou/peloponnesian-war/actions/workflows/tests.yml/badge.svg)](https://github.com/amarkou/peloponnesian-war/actions/workflows/tests.yml)
@@ -48,7 +50,7 @@ python3 -m venv .venv
 
 On Windows use `.venv\Scripts\pip` and `.venv\Scripts\python` instead.
 
-The game needs no image or sound files: the map, the city icons, the emblems, the sound effects and
+The game needs no image or sound files: the map, the logo, the city icons, the emblems, the sound effects and
 the music are all drawn or synthesized by the program.
 
 To package the app yourself:

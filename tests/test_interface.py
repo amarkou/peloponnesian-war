@@ -622,6 +622,10 @@ def test_window():
         app.handle(pygame.event.Event(pygame.KEYDOWN, key=key, mod=0))
         app.draw()
     assert pw.app_icon(64).get_size() == (64, 64)
+    mark, art = pw.logo_mark(150), pw.logo(150)
+    assert mark.get_size() == (150, 150) and art.get_height() == 150 and mark.get_width() < art.get_width() < pw.W
+    if SHOTS:
+        pygame.image.save(pw.logo(200, backdrop=True), os.path.join(SHOTS, "logo.png"))
     assert all(pw.emblem(side, 36).get_size() == (36, 36) for side in SIDES)
     assert os.path.dirname(pw.slot_path(1)) == os.path.dirname(pw.SAVE)
     kept = {key: os.environ.get(key) for key in ("HOME", "USERPROFILE", "APPDATA")}
@@ -635,7 +639,7 @@ def test_window():
         for key, value in kept.items():
             os.environ.pop(key) if value is None else os.environ.update({key: value})
     assert os.path.isdir(folder) and folder.startswith(home) and folder.endswith("Peloponnesian War"), folder
-    return "the full-screen key, the icon, the emblems and the packaged app's save folder work"
+    return "the full-screen key, the icon, the logo, the emblems and the packaged app's save folder work"
 
 
 def random_orders(app, rng):

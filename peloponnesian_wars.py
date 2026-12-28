@@ -214,12 +214,12 @@ def temple(color, walls, port, capital, size):
 
 
 def app_icon(px):
-    """The game's own icon, for its window and for the packaged app: a gilded temple behind its walls."""
+    """The game's own icon, for its window and for the packaged app: its mark on parchment."""
     surf = pygame.Surface((px, px), pygame.SRCALPHA)
     pygame.draw.rect(surf, COAST, surf.get_rect(), border_radius=px // 5)
     pygame.draw.rect(surf, PARCH, surf.get_rect().inflate(-px // 10, -px // 10), border_radius=px // 7)
-    art = temple(SIDE_COL[ATH], 0, False, True, px / 34)
-    surf.blit(art, art.get_rect(center=(px // 2 + round(2 * px / 34), px // 2 + round(2.5 * px / 34))))
+    art = logo_mark(round(px * 0.8))
+    surf.blit(art, art.get_rect(center=(px // 2, px // 2)))
     return surf
 
 
@@ -262,6 +262,64 @@ def emblem(side, px):
         shape(crimson, arms)
         shape(INK, arms, max(1, round(1.2 * k)))
     return pygame.transform.smoothscale(surf, (px, px))
+
+
+def logo_mark(px):
+    """The game's mark: the owl of Athens and the lambda of Sparta, shield against shield, over crossed
+    spears. Drawn at four times its size on a 100 x 100 grid, then scaled down for smooth edges."""
+    k = px / 25
+    surf = pygame.Surface((round(100 * k), round(100 * k)), pygame.SRCALPHA)
+    wood, iron, bronze = (168, 124, 72), (210, 212, 214), (196, 152, 76)
+    for foot, tip in ((33, 67), (67, 33)):  # each spear runs from its butt-spike at the foot to its head
+        length = math.hypot(tip - foot, 96)
+        ux, uy = (tip - foot) / length, -96 / length
+        for color, outline in (
+                (wood, [(5, -1.3), (length - 16, -1.3), (length - 16, 1.3), (5, 1.3)]),
+                (iron, [(length - 18, -1.2), (length - 14, -3.9), (length - 9, -3.5), (length, 0),
+                        (length - 9, 3.5), (length - 14, 3.9), (length - 18, 1.2)]),
+                (bronze, [(0, 0), (6, -1.9), (6, 1.9)])):
+            points = [((foot + ux * d - uy * o) * k, (99 + uy * d + ux * o) * k) for d, o in outline]
+            pygame.draw.polygon(surf, color, points)
+            pygame.draw.polygon(surf, INK, points, max(1, round(0.7 * k)))
+    for side, x in ((ATH, 3), (SPA, 43)):
+        surf.blit(emblem(side, round(54 * k)), (round(x * k), round(31 * k)))
+    return pygame.transform.smoothscale(surf, (px, px))
+
+
+def logo(height, backdrop=False):
+    """The game's logo: its mark beside its name. It is drawn to stand on a dark ground, as in the game;
+    with a backdrop it brings that ground with it, for pages that are not the game's own."""
+    def line(words, size, color, gap, bold=False, italic=False):
+        """A line of text with its letters spaced out, trimmed to the ink."""
+        font = pygame.font.SysFont(FONTS, round(height * size), bold, italic)
+        letters = [font.render(ch, True, color) for ch in words]
+        gap = round(height * gap)
+        img = pygame.Surface((sum(ch.get_width() + gap for ch in letters) - gap, font.get_height()), pygame.SRCALPHA)
+        x = 0
+        for ch in letters:
+            img.blit(ch, (x, 0))
+            x += ch.get_width() + gap
+        return img.subsurface(img.get_bounding_rect())
+    mark = logo_mark(height)
+    lines = [line("THE", 0.13, TEXT, 0.07), line("PELOPONNESIAN WAR", 0.38, GOLD, 0.02, bold=True),
+             line("431 - 404 BC", 0.16, TEXT, 0.025, italic=True)]
+    wide, gap = lines[1].get_width(), round(height * 0.085)
+    surf = pygame.Surface((height + round(height * 0.2) + wide, height), pygame.SRCALPHA)
+    surf.blit(mark, (0, 0))
+    x, y = surf.get_width() - wide, (height - sum(img.get_height() for img in lines) - 2 * gap) // 2
+    for img in lines:
+        at = surf.blit(img, img.get_rect(midtop=(x + wide // 2, y)))
+        y += img.get_height() + gap
+    for x0, x1 in ((x, at.left - gap), (at.right + gap, x + wide)):  # a rule either side of the years
+        pygame.draw.line(surf, (156, 128, 68), (x0, at.centery), (x1, at.centery), max(1, height // 70))
+    if not backdrop:
+        return surf
+    pad = round(height * 0.22)
+    panel = pygame.Surface((surf.get_width() + 2 * pad, height + 2 * pad), pygame.SRCALPHA)
+    pygame.draw.rect(panel, BG, panel.get_rect(), border_radius=pad)
+    pygame.draw.rect(panel, EDGE, panel.get_rect(), max(2, height // 50), border_radius=pad)
+    panel.blit(surf, (pad, pad))
+    return panel
 
 
 class CityView:
@@ -1382,8 +1440,9 @@ class App:
         s.fill(BG)
         s.blit(self.map_at(1.0), (0, TOP))
         s.blit(self.shade, (0, 0))
-        self.text("THE PELOPONNESIAN WAR", (W // 2, 62), 58, GOLD, bold=True, anchor="midtop")
-        self.text("431 - 404 BC", (W // 2, 134), 26, TEXT, italic=True, anchor="midtop")
+        if "logo" not in self._icons:
+            self._icons["logo"] = logo(138)
+        s.blit(self._icons["logo"], self._icons["logo"].get_rect(midtop=(W // 2, 34)))
         blurbs = {
             ATH: "Mistress of the sea. Three hundred triremes, the tribute of an empire and Long Walls no army "
                  "can storm - but on land you cannot face the Spartan phalanx. Outlast them, and keep your "
