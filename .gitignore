@@ -1,0 +1,15 @@
+# the Python environment and caches
+.venv/
+__pycache__/
+*.pyc
+
+# the packaged app (rebuild it with build_app.py)
+dist/
+build/
+*.spec
+
+# saved wars
+savegame.pkl
+save[0-9].pkl
+
+.DS_Store
