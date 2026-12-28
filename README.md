@@ -12,17 +12,29 @@ grain and silver pay for it all. Inside every city democrats and oligarchs pull 
 Sparta, neutrals can be courted, Persia can be bought, and the turning points of the real war
 (the plague, Pylos, Sicily, Decelea, Aegospotami) arrive as decisions for you to take.
 
-## Download for Mac
+## Download
 
-Get `Peloponnesian-War-macOS-arm64.zip` from the
-[latest release](https://github.com/amarkou/peloponnesian-war/releases/latest), unzip it and
-double-click the app. It needs neither Python nor a terminal.
+From the [latest release](https://github.com/amarkou/peloponnesian-war/releases/latest), take the
+file for your computer. None of them needs Python or a terminal.
 
-- It is built for Macs with Apple silicon (M1 and later).
-- It is not signed with an Apple developer certificate, so macOS will refuse it the first time.
-  Right-click the app and choose Open; on recent versions of macOS, open System Settings, go to
+| Your computer | File |
+| --- | --- |
+| Mac with Apple silicon (M1 and later) | `Peloponnesian-War-macOS-arm64.zip` |
+| Mac with an Intel processor | `Peloponnesian-War-macOS-intel.zip` |
+| Windows | `Peloponnesian-War-Windows.zip` |
+
+Unzip it. On a Mac, double-click the app. On Windows, open the `Peloponnesian War` folder and
+double-click the `Peloponnesian War` program inside it.
+
+The apps are not signed with a paid developer certificate, so your system will hesitate the first
+time:
+
+- **macOS:** right-click the app and choose Open. On recent versions, open System Settings, go to
   Privacy & Security, and press Open Anyway.
-- Its first start takes several seconds.
+- **Windows:** on the "Windows protected your PC" notice, press More info, then Run anyway.
+
+The first start takes several seconds. GitHub builds the three apps for every release and checks
+that each one starts; only the Apple-silicon one has been played.
 
 ## Running from source
 
@@ -46,8 +58,8 @@ To package the app yourself:
 .venv/bin/python build_app.py
 ```
 
-This writes `dist/Peloponnesian War.app` on macOS. Building on Windows or Linux should work the same
-way but has not been tried.
+This writes `dist/Peloponnesian War.app` on macOS, and a `dist/Peloponnesian War` folder holding the
+program on Windows (where you also need `pip install pillow`, for the icon).
 
 ## Playing
 
@@ -123,6 +135,7 @@ wrote them: after a rules change, older saves are ignored.
 `simulate.py` checks the rules' invariants after every turn and prints who won and how.
 `test_interface.py` plays through the screens the way a player would, including four whole wars,
 and writes its saves to a temporary folder. Neither opens a window. GitHub runs both on every push.
+`tests/check_app.py` starts the packaged app, invisibly, to see that it runs.
 
 ## Licence
 

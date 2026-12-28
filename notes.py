@@ -8,11 +8,12 @@ CITIES = {
               "states. Pericles' plan was to stay behind the Long Walls that joined the city to its harbour at "
               "Piraeus, and to live by the sea. Plague killed perhaps a quarter of her people between 430 and "
               "426 BC. Starved out, she surrendered in the spring of 404 BC.",
-    "chalcis": "Chief city of Euboea, the long island that fed Athens once Attica was being ravaged, and held "
-               "down by Athenian settlers since 506 BC. When Euboea revolted in 411 BC, Thucydides says the "
-               "panic at Athens was greater than after the disaster in Sicily.",
+    "chalcis": "Chief city of Euboea, the long island that fed Athens once Attica was being ravaged. Athens "
+               "first planted settlers on its land in 506 BC, and put down a Euboean revolt in 446 BC. When "
+               "the island revolted again in 411 BC, Thucydides says the panic at Athens was greater than "
+               "after the disaster in Sicily.",
     "lemnos": "An island taken for Athens by Miltiades about 500 BC and settled with Athenian colonists, who "
-              "stayed loyal throughout the war. It lies beside the route of the grain ships coming down from "
+              "are found fighting beside Athens from Pylos to Sicily. It lies beside the route of the grain ships coming down from "
               "the Black Sea. Lemnian soldiers served with Cleon at Pylos and at Amphipolis.",
     "naupactus": "A harbour at the mouth of the Corinthian Gulf where Athens had settled Messenian exiles, "
                  "bitter enemies of Sparta, in the 450s BC. From here Phormio's twenty ships twice beat far "
@@ -36,8 +37,8 @@ CITIES = {
                  "after Aegospotami.",
     "mytilene": "Chief city of Lesbos, and one of the last allies to keep a fleet of its own. It revolted in "
                 "428 BC and was starved out the next year. The Athenian assembly voted to kill every man in "
-                "it, then thought again overnight: a second ship, its crew rowing without rest, arrived just "
-                "in time to stop the massacre.",
+                "it, then thought again overnight: a second ship, its crew eating at the oars and sleeping in "
+                "shifts, arrived just in time to stop the massacre.",
     "chios": "The richest of Athens' allies, with its own fleet and, Thucydides says, more slaves than any "
              "state but Sparta. Its revolt in 412 BC, urged on by Alcibiades, opened the war in Ionia.",
     "samos": "Crushed by Pericles after a revolt in 440 BC, Samos became Athens' most faithful ally and her "
@@ -45,8 +46,8 @@ CITIES = {
              "oligarchs' coup at home. For their loyalty all Samians were granted Athenian citizenship in "
              "405 BC.",
     "miletus": "The greatest city of old Ionia, sacked by the Persians in 494 BC and never quite the same "
-               "again. It revolted from Athens in 412 BC and became the Peloponnesian fleet's base. Here "
-               "Sparta made the first of her treaties with the Persian King.",
+               "again. It revolted from Athens in 412 BC and became the Peloponnesian fleet's base. Its "
+               "revolt was followed at once by the first of Sparta's treaties with the Persian King.",
     "rhodes": "An island of three Dorian cities, Lindus, Ialysus and Camirus, which went over to the "
               "Peloponnesians in the winter of 412 BC. In 408 BC the three joined to found a single new city, "
               "Rhodes, which grew into one of the great ports of the Greek world.",
@@ -80,7 +81,7 @@ CITIES = {
               "in the spring of 431 BC opened the war; the Boeotians beat the Athenian army at Delium in "
               "424 BC; and in 404 BC Thebes called for Athens to be razed.",
     "delphi": "The sanctuary of Apollo, whose oracle all Greeks consulted. Asked whether they should go to "
-              "war, the god told the Spartans that if they fought with all their might victory would be "
+              "war, the god is said to have told the Spartans that if they fought with all their might victory would be "
               "theirs, and that he himself would be on their side.",
     "elis": "Guardian of Olympia and its games. Elis fell out with Sparta after the peace of 421 BC, joined "
             "Argos and Athens, and in 420 BC shut the Spartans out of the Olympic festival. The alliance was "
@@ -95,8 +96,9 @@ CITIES = {
                 "426 BC Demosthenes and the Acarnanians destroyed its army in two battles within three days: "
                 "the greatest disaster, Thucydides says, to fall on any one Greek city in so short a time "
                 "during the war.",
-    "leucas": "An island colony of Corinth that sent ships to every Peloponnesian fleet. Demosthenes besieged "
-              "it in 426 BC, then gave up the siege for an invasion of Aetolia, which ended in defeat.",
+    "leucas": "An island colony of Corinth that sent ships to the Peloponnesian fleets throughout the war. "
+              "Demosthenes ravaged its land in 426 BC, but would not stay to besiege the town as his allies "
+              "urged: he left to invade Aetolia, where he was defeated.",
     "potidaea": "A Corinthian colony that paid tribute to Athens. Its revolt in 432 BC was one of the causes "
                 "of the war; the siege lasted more than two years and cost Athens two thousand talents. "
                 "Socrates served in the army there, and saved the life of the young Alcibiades.",
@@ -104,12 +106,14 @@ CITIES = {
     "argos": "Sparta's ancient rival in the Peloponnese, neutral at first under a thirty-year truce that ran "
              "out in 421 BC. She then led an alliance with Athens, Mantinea and Elis against Sparta, and was "
              "beaten at Mantinea in 418 BC.",
-    "larissa": "Chief city of Thessaly, ruled by the Aleuad clan and famous for its horses. Thessalian cavalry "
-               "rode to help Athens in the first year of the war under an old alliance, but Thessaly kept out "
-               "of the fighting. Brasidas hurried his army across it in 424 BC before anyone could stop him.",
-    "pella": "Seat of the kings of Macedon. King Perdiccas II changed sides between Athens and Sparta again "
-             "and again, and Macedonian pine built much of the Athenian fleet. His successor Archelaus, king "
-             "from 413 BC, made Pella his capital.",
+    "larissa": "Chief city of Thessaly, ruled by the Aleuad clan and famous for its horses. Thessalian "
+               "cavalry fought beside the Athenians in the first year of the war under an old alliance, "
+               "but Thessaly then stayed out of it. Brasidas hurried his army across it in 424 BC before "
+               "anyone could stop him.",
+    "pella": "A town of the Macedonian plain that became the seat of the kings. In the war years King "
+             "Perdiccas II changed sides between Athens and Sparta again and again, and Macedonian timber "
+             "built much of the Athenian fleet. His successor Archelaus, king from 413 BC, is generally "
+             "thought to have moved the court here from Aegae.",
     "melos": "A small island settled from Sparta that would not join the Athenian empire. Athens besieged it "
              "in 416 BC; when it surrendered the men were killed and the women and children sold as slaves. "
              "Thucydides sets before the siege the Melian Dialogue, in which the Athenians tell the islanders "
@@ -128,11 +132,13 @@ CITIES = {
     "eretria": "The second city of Euboea, burned by the Persians in 490 BC for helping the Ionian revolt. Off "
                "its harbour in 411 BC a Peloponnesian fleet caught the Athenians unready and took twenty-two "
                "ships; all Euboea but one town then revolted.",
-    "ephesus": "A great Ionian city with a famous temple of Artemis, close to the Persian court at Sardis. It "
-               "was lost to Athens in 412 BC and became Lysander's base, where he won the friendship and the "
-               "gold of the Persian prince Cyrus. The battle of Notium was fought off its coast in 406 BC.",
-    "tegea": "The strongest city of Arcadia and Sparta's oldest and most loyal ally, guarding the road north "
-             "out of Laconia. The Spartan army mustered here before the battle of Mantinea in 418 BC.",
+    "ephesus": "A great Ionian city with a famous temple of Artemis, close to the Persian court at Sardis. "
+               "It was lost to Athens in 412 BC and became Lysander's base; from it he went up to Sardis "
+               "and won the friendship and the gold of the Persian prince Cyrus. The battle of Notium was "
+               "fought off its coast in 406 BC.",
+    "tegea": "The strongest city of Arcadia and Sparta's oldest ally, firm on her side throughout this "
+             "war, guarding the road north out of Laconia. The Spartan army mustered here before the "
+             "battle of Mantinea in 418 BC.",
     # ---- Sicily ----
     "syracuse": "The greatest Greek city of the west: a Corinthian colony, and a democracy as large as Athens. "
                 "The Athenian expedition of 415 BC came close to walling it in. Then the Spartan Gylippus "
@@ -148,9 +154,9 @@ CITIES = {
               "army from the Sicilian cities and marched overland to save Syracuse. Carthage destroyed Himera "
               "in 409 BC.",
     "segesta": "A city of the Elymians, a people of western Sicily who were not Greek. Its appeal for help "
-               "against Selinus brought the Athenians to Sicily in 415 BC. Its envoys had promised to pay for "
-               "the war, and showed off borrowed gold and silver plate to prove they could: the treasury "
-               "turned out to hold thirty talents.",
+               "against Selinus brought the Athenians to Sicily in 415 BC. Segesta had promised to pay for "
+               "the war, and dazzled the Athenian envoys sent to check with borrowed gold and silver "
+               "plate: the treasury turned out to hold thirty talents.",
     "selinus": "The westernmost Greek city in Sicily and an ally of Syracuse, whose border war with Segesta "
                "gave Athens her excuse to intervene. In 409 BC a Carthaginian army, called in by Segesta, "
                "stormed and destroyed it.",
@@ -174,8 +180,9 @@ PEOPLE = {
     "Phormio": "The best Athenian admiral of his day. In 429 BC, with twenty ships at Naupactus, he beat a "
                "Peloponnesian fleet of forty-seven by rowing rings around it until it fell into confusion, "
                "and soon afterwards beat seventy-seven more. He disappears from the record within a year.",
-    "Nicias": "A rich, pious and cautious general, who made the peace of 421 BC that bears his name. He argued "
-              "against the Sicilian expedition and was then put in command of it. Ill and hesitant, he delayed "
+    "Nicias": "A rich, pious and cautious general, who made the peace of 421 BC that bears his name. Chosen "
+              "against his will as one of the three commanders of the Sicilian expedition, he argued against "
+              "it in vain. Ill and hesitant, he delayed "
               "the retreat from Syracuse because of an eclipse of the moon, and was put to death after the "
               "surrender in 413 BC.",
     "Demosthenes": "Athens' most inventive general (not the orator of the next century). Beaten in Aetolia in "
@@ -189,7 +196,7 @@ PEOPLE = {
     "Alcibiades": "Brilliant, rich, handsome, and trusted by nobody. He talked Athens into the Sicilian "
                   "expedition, was recalled to answer a charge of sacrilege, and fled to Sparta, where he told "
                   "the Spartans how to beat her. He later charmed the Persians, was recalled by the Athenian "
-                  "fleet, won at Cyzicus in 410 BC, and was exiled again in 406 BC.",
+                  "fleet, won at Cyzicus in 410 BC, and went into exile again in 406 BC.",
     "Thrasybulus": "A ship's captain at Samos who rallied the fleet for democracy against the oligarchs' coup "
                    "of 411 BC and brought Alcibiades back. He helped to win the sea fights at Cynossema and "
                    "Cyzicus. After the defeat he led the exiles who overthrew the Thirty Tyrants and restored "
@@ -208,11 +215,13 @@ PEOPLE = {
                 "small army of helots and hired soldiers the length of Greece to Thrace, and talked or "
                 "frightened Athens' subjects there into revolt, Amphipolis among them. He was killed in the "
                 "hour of victory outside Amphipolis in 422 BC.",
-    "Gylippus": "Sent to Syracuse in 414 BC with four ships and no army: at first, Sparta's whole contribution. "
+    "Gylippus": "Sent to Syracuse in 414 BC with four ships, two of them Corinthian, and no army: at first, all "
+                "the help Sparta gave. "
                 "He arrived as the city was about to discuss surrender, took command, and within little more "
                 "than a year had destroyed the Athenian expedition. He was later caught stealing from the silver "
                 "Lysander sent home, and fled into exile.",
-    "Mindarus": "The Spartan admiral of 411 BC, who moved the war to the Hellespont to cut off Athens' grain. "
+    "Mindarus": "The Spartan admiral of 411 BC, who moved the war to the Hellespont, where he could cut off Athens' "
+                "grain. "
                 "Beaten at Cynossema and at Abydos, he was killed at Cyzicus in 410 BC, where the whole "
                 "Peloponnesian fleet was lost. His deputy's dispatch home read: 'Ships gone. Mindarus dead. "
                 "Men starving. We do not know what to do.'",
