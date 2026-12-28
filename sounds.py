@@ -118,18 +118,17 @@ def _theme():
 
 class Silent:
     """Stands in for Sounds when there is no audio (and in tests)."""
-    on = False
 
     def play(self, name):
         pass
 
-    def music(self, want):
+    def levels(self, music, effects):
         pass
 
 
 class Sounds:
     def __init__(self):
-        self.on, self.bank = True, {}
+        self.effects, self.bank = 1.0, {}
         try:  # allowedchanges=0: the mixer converts for the device, so the samples above are always valid
             pygame.mixer.init(RATE, -16, 1, 512, allowedchanges=0)
         except pygame.error:
@@ -142,19 +141,24 @@ class Sounds:
         self._composed = _theme()
 
     def play(self, name):
-        if self.on and name in self.bank:
+        if self.effects and name in self.bank:
+            self.bank[name].set_volume(self.effects)
             self.bank[name].play()
 
-    def music(self, want):
-        """Start or stop the theme. It is composed in the background, so it begins a moment after launch."""
+    def levels(self, music, effects):
+        """Set how loud the music and the effects are, each from 0 (silent) to 1. The theme is composed in
+        the background, so it begins a moment after launch; turned down to nothing, it stops."""
+        self.effects = effects
         if not self.bank:
             return
         if self.theme is None and self._composed is not None:
             self.theme = pygame.mixer.Sound(buffer=self._composed)
-            self.theme.set_volume(0.55)
-        if self.theme and want and not self.playing:
+        if not self.theme:
+            return
+        self.theme.set_volume(0.55 * music)
+        if music and not self.playing:
             self.theme.play(loops=-1, fade_ms=2000)
             self.playing = True
-        elif self.theme and not want and self.playing:
+        elif not music and self.playing:
             self.theme.fadeout(700)
             self.playing = False

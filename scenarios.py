@@ -5,9 +5,12 @@ from world import ATH, CAPITAL, NEU, SIDES, SPA, no_units
 SCENARIOS = {  # key: (label, what the player is choosing)
     "431": ("431 BC", "The outbreak of the war: all twenty-seven years."),
     "415": ("415 BC", "The eve of the Sicilian expedition, in the hollow Peace of Nicias. Eleven years."),
-    "413": ("413 BC", "The armada lies before Syracuse and Agis is about to fortify Decelea. Nine years, "
-                      "and hard for Athens."),
+    "413": ("413 BC", "The armada lies before Syracuse and Agis is about to fortify Decelea. Nine years, and "
+                      "hard for Athens: she wins by reaching 404 BC unconquered with a standing of 125."),
 }
+# Starts so late that Athens is judged against her real fate rather than against Sparta: the standing she must
+# still hold, unconquered, when the war ends. (The computer playing both sides manages it in two wars out of five.)
+TARGET = {"413": 125}
 INTRO = {
     "415": ("415 BC: the hollow peace",
             "Sixteen years of war have settled nothing. Athens holds Pylos and Cythera on Sparta's own coast, "
@@ -18,7 +21,10 @@ INTRO = {
             "The peace is dead. The greatest armada Athens ever sent lies at Catana, before a Syracuse that "
             "Gylippus has brought over to Sparta; Alcibiades, condemned at home, advises the enemy. Athens "
             "has stripped herself to feed the expedition, and the assembly expects Syracuse to fall before "
-            "the year is out. In the hills above the city, King Agis is looking at Decelea."),
+            "the year is out. In the hills above the city, King Agis is looking at Decelea.\n\n"
+            "The real Athens ended this war with nothing, so here she is judged against that, not against "
+            "Sparta. Athens wins if 404 BC finds her unconquered with a standing of at least 125. Sparta wins "
+            "by taking the city, by breaking her people's spirit, or by leaving her with less."),
 }
 
 

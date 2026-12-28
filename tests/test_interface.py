@@ -20,6 +20,7 @@ import ai  # noqa: E402
 import events  # noqa: E402
 import notes  # noqa: E402
 import peloponnesian_wars as pw  # noqa: E402
+from game import LAST_TURN, Game  # noqa: E402
 from sounds import RATE, Sounds, _bank  # noqa: E402
 from world import ATH, BUILDINGS, LAND_UNITS, SIDES, SPA, UNITS  # noqa: E402
 
@@ -32,18 +33,17 @@ pygame.mouse.get_pos = lambda: MOUSE[0]
 
 
 class Spy:
-    """Stands in for the sound system and remembers what it was asked to play."""
-    on = True
+    """Stands in for the sound system and remembers what it was asked to play, and how loud."""
 
     def __init__(self):
-        self.heard = []
+        self.heard, self.loud = [], None
 
     def play(self, name):
         if name:
             self.heard.append(name)
 
-    def music(self, want):
-        pass
+    def levels(self, music, effects):
+        self.loud = (music, effects)
 
 
 def new_app(side=ATH, **options):
@@ -170,15 +170,179 @@ def test_sound():
         assert 0.03 < len(wave) / RATE < 1.6 and max(abs(v) for v in wave) > 2000, name
         sounds.play(name)
     sounds.play(None)
-    for _ in range(100):  # the theme is composed in the background
-        sounds.music(True)
+    for _ in range(200):  # the theme is composed in the background
+        sounds.levels(1.0, 1.0)
         if sounds.playing:
             break
         pygame.time.wait(50)
     assert sounds.playing, "the theme never started"
-    sounds.music(False)
-    assert not sounds.playing
-    return "ten effects and the theme are built, start and stop"
+    sounds.levels(0.4, 0.5)
+    sounds.play("click")
+    assert sounds.playing and abs(sounds.theme.get_volume() - 0.55 * 0.4) < 0.02
+    assert abs(sounds.bank["click"].get_volume() - 0.5) < 0.02
+    sounds.levels(0.0, 0.5)
+    assert not sounds.playing, "music turned down to nothing must stop"
+    return "ten effects and the theme are built, start, stop and follow their volumes"
+
+
+def test_options():
+    app = pw.App(SCREEN, Spy())  # the title screen
+    app.draw()
+    assert [key for _, _, key in app.sliders] == ["music", "effects"]
+    track = app.sliders[0][1]
+    app.click((track.x + track.w // 2, track.centery), 1)
+    assert app.options["music"] == 0.5
+    drag = pygame.event.Event(pygame.MOUSEMOTION, pos=(track.x - 6, track.centery), rel=(-9, 0), buttons=(1, 0, 0))
+    app.handle(drag)
+    app.draw()
+    assert app.options["music"] == 0.0 and app.sounds.loud == (0.0, 1.0)
+    app.options.update(guide=False)
+    app.new_game(ATH)
+    settle(app)
+    app.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_m, mod=0))
+    assert app.dialogs[0]["title"] == "Options"
+    app.draw()
+    track = app.sliders[1][1]
+    app.click((track.x + round(0.3 * track.w), track.centery), 1)
+    assert app.options["effects"] == 0.3
+    shot(app, "options")
+    click_button(app, "Full screen or window")  # with no real window there is nothing to switch
+    click_button(app, "Close")
+    assert not app.dialogs
+    click_button(app, "Options (M)")
+    answer(app)
+    app.draw()
+    assert not app.dialogs and app.sounds.loud == (0.0, 0.3)
+    return "music and effects each have a volume bar, on the title screen and in the options (M)"
+
+
+def test_private_chronicle():
+    app = new_app(players=2)
+    settle(app)
+    g = app.g
+
+    def reads(side, words):
+        g.human = side
+        return any(words in text for _, _, text in app.chronicle())
+    click_city(app, "larissa")
+    click_button(app, "Send envoys")
+    g.embassy(SPA)
+    g.fund(ATH, "chalcis")  # silver in her own city
+    g.fund(ATH, "megara")   # silver in Sparta's city: Sparta notices
+    for side, words, seen in ((ATH, "envoys are heard at Larissa", True), (SPA, "envoys are heard at Larissa", False),
+                              (SPA, "satrap at Sardis", True), (ATH, "satrap at Sardis", False),
+                              (ATH, "democrats of Chalcis", True), (SPA, "democrats of Chalcis", False),
+                              (ATH, "democrats of Megara", True), (SPA, "democrats of Megara", True)):
+        assert reads(side, words) == seen, (side, words, seen)
+    assert reads(SPA, "the war begins"), "what happens in the open is read by both"
+    g.fog = False
+    assert reads(SPA, "envoys are heard at Larissa") and reads(ATH, "satrap at Sardis"), "no fog, no secrets"
+    return "each side's envoys, embassies and bribes stay out of the other's chronicle while the fog is on"
+
+
+def test_late_start():
+    g = Game(seed=1, scenario="413")
+    g.turn = LAST_TURN
+    assert g.score(ATH) >= 125
+    g.start_round()
+    assert g.winner == ATH and "outlasted" in g.win_reason, g.win_reason
+    g = Game(seed=1, scenario="413")
+    g.turn, g.morale[ATH] = LAST_TURN, 5.0
+    assert g.score(ATH) < 125 < g.score(SPA)
+    g.start_round()
+    assert g.winner == SPA and "needed 125" in g.win_reason, g.win_reason
+    g = Game(seed=1)
+    g.turn = LAST_TURN
+    g.start_round()
+    assert "emerges the stronger" in g.win_reason, "the full war is still decided by who stands higher"
+    app = new_app(start="413")
+    assert "standing of at least 125" in app.dialogs[0]["text"]
+    settle(app)
+    app.draw()
+    return "from 413 BC Athens wins by ending the war unconquered with a standing of 125, not by outscoring Sparta"
+
+
+def test_lessons():
+    app = pw.App(SCREEN, Spy())  # the guide is on unless turned off
+    app.new_game(ATH)
+    settle(app)
+    g = app.g
+    lessons = len(app.guide_steps())
+
+    def at(n):
+        app.draw()
+        assert app.guide == n, f"at lesson {app.guide}, expected {n}"
+    at(0)
+    click_button(app, "Next")
+    at(1)
+    click_city(app, "athens")
+    at(2)
+    app.pick_all(("hop",), g.ready(ATH, g.cities["athens"]))
+    at(3)
+    app.select(None)  # Esc: the force stays at home
+    at(4)
+    click_city(app, "athens")
+    click_button(app, "Peltasts")  # raising troops
+    at(5)
+    click_button(app, "Next")
+    at(6)
+    click_city(app, "potidaea")  # the siege
+    at(7)
+    click_button(app, "Next")
+    at(8)
+    shot(app, "lesson")
+    click_city(app, "athens")  # the fleet: a blockade of Corinth
+    app.pick_all(("tri",), g.ready(ATH, g.cities["athens"]))
+    click_city(app, "corinth")
+    answer(app, 0)
+    settle(app)
+    at(9)
+    click_city(app, "larissa")  # envoys
+    click_button(app, "Send envoys")
+    at(10)
+    click_button(app, "Next")
+    at(11)
+    app.handle(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_a, mod=0))  # the advisor
+    answer(app, 1)
+    at(12)
+    end_season(app)
+    assert app.g.turn == 1
+    at(13)
+    click_button(app, "Next")
+    at(14)
+    click_button(app, "Next")
+    at(15)
+    app.select(None)
+    click_button(app, "Council")
+    answer(app, -1)
+    at(16)
+    assert lessons == 17
+    click_button(app, "Done")
+    assert app.guide is None
+    app = pw.App(SCREEN, Spy())  # Sparta's lessons, read and skipped without doing any of them
+    app.new_game(SPA)
+    settle(app)
+    pressed = []
+    while app.guide is not None:
+        app.draw()
+        label = next(word for word in ("Next", "Skip", "Done") if any(word == b_label for b_label in guide_labels(app)))
+        pressed.append(label)
+        click_button(app, label)
+    assert len(pressed) == lessons and pressed[-1] == "Done" and "Skip" in pressed, pressed
+    return f"{lessons} lessons lead a new player through two seasons, each task moving on when it is done"
+
+
+def guide_labels(app):
+    """The faces of the buttons now on screen."""
+    labels, real = [], app.button
+
+    def probe(rect, label, *args, **kwargs):
+        labels.append(label)
+        return real(rect, label, *args, **kwargs)
+    app.button = probe
+    app.draw()
+    app.button = real
+    return labels
 
 
 def test_undo():
@@ -578,9 +742,9 @@ def test_entry_point():
 
 
 if __name__ == "__main__":
-    tests = [test_sound, test_undo, test_saves, test_idle_forces, test_two_players, test_scenarios,
-             test_new_decisions, test_summary, test_replay, test_history_notes, test_advisor, test_window,
-             test_whole_wars, test_entry_point]
+    tests = [test_sound, test_options, test_undo, test_saves, test_idle_forces, test_two_players,
+             test_private_chronicle, test_scenarios, test_late_start, test_new_decisions, test_lessons, test_summary,
+             test_replay, test_history_notes, test_advisor, test_window, test_whole_wars, test_entry_point]
     for test in tests:
-        print(f"ok  {test.__name__[5:]:14s} {test()}")
+        print(f"ok  {test.__name__[5:]:17s} {test()}")
     print(f"{len(tests)} interface tests passed")

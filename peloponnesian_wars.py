@@ -16,7 +16,7 @@ from pygame._sdl2.video import WINDOWPOS_CENTERED, Window
 import ai
 import events
 import notes
-from scenarios import INTRO, SCENARIOS
+from scenarios import INTRO, SCENARIOS, TARGET
 from sounds import Silent, Sounds
 from game import EMBASSY_COST, ENVOY_COST, FUND_COST, INDEMNITY, STASIS, TERMS, Game, describe
 from world import (ALL_UNITS, ASIA, ATH, BUILDINGS, CITIES, CRETE, EUBOEA, GOODS, GOODS_TIP, ISLANDS, ISLETS,
@@ -96,8 +96,8 @@ HELP = [
      "arrow keys to move around. Small square markers are minor towns: zoom in to see them properly. A ship "
      "beside a city marks a port; walls, towers and a gate show how strongly it is fortified. Space ends the "
      "season, U takes back your last order, Tab jumps to the next force still waiting for orders (marked with a "
-     "gold dot), A asks your advisor what to do next, Esc clears the selection, M changes the sound, F "
-     "switches between a window and the full screen, H shows these pages."),
+     "gold dot), A asks your advisor what to do next, Esc clears the selection, M opens the options (sound "
+     "volume and full screen), F switches between a window and the full screen, H shows these pages."),
     ("How to play: empire and politics",
      "TRADE AND GOODS  A port earns 8% more for every sea lane open to a friendly or neutral port; an enemy fleet "
      "at either end closes the lane (drawn red). Grain (gold) must reach Athens by sea from Byzantium, timber "
@@ -317,11 +317,14 @@ class App:
         self.dests = {}
         self.scroll = 0
         self.tick = 0
-        self.options = dict(difficulty="normal", fog=True, guide=True, sound="all", players=1, start="431")
+        self.options = dict(difficulty="normal", fog=True, guide=True, music=1.0, effects=1.0, players=1, start="431")
         self.lead, self.lead_touched = set(), False  # commanders named to go with the force being ordered
         self.play = None    # replay of the enemy's turn on the map
         self.shown = None   # the cities as they stood at the replayed moment (None: as they are now)
-        self.guide = None   # step of the first-turn guide
+        self.guide = None   # which lesson of the guided opening is showing (None: no guide)
+        self.guide_met = None  # was that lesson's task already done when it came up? (then it is only read)
+        self.did = set()    # things the lessons wait for that leave no trace in the war itself
+        self.sliders = []   # (reach, track, option) of each volume bar, registered while drawing
         self.rewind = None  # the whole war replayed from the summary: its frames, and where it has got to
         self.marks = (0, 0)
         self.shade = pygame.Surface((W, H), pygame.SRCALPHA)
@@ -392,6 +395,27 @@ class App:
             self.tip = tip
         self.buttons.append((rect, action, False))
         return rect
+
+    def slider(self, key, rect, ink=TEXT):
+        """A volume bar for one of the options: click or drag along it, from nothing to full."""
+        rect = pygame.Rect(rect)
+        level = self.options[key]
+        track = pygame.Rect(rect.x + 8, rect.centery - 5, rect.w - 62, 10)
+        self.bar(track.x, track.y, track.w, track.h, level, GOLD)
+        knob = (round(track.x + level * track.w), track.centery)
+        disc(self.screen, INK, knob, 8)
+        disc(self.screen, HALO, knob, 6)
+        self.text(f"{level:.0%}" if level else "off", (rect.right, rect.y + 5), 14, ink, anchor="topright")
+        if self.in_dialog or not self.dialogs:
+            self.sliders.append((track.inflate(24, 20), track, key))
+
+    def slide(self, pos):
+        """Set a volume bar from a click or a drag on it. True if the mouse was on one."""
+        for reach, track, key in self.sliders:
+            if reach.collidepoint(pos):
+                self.options[key] = round(max(0.0, min(1.0, (pos[0] - track.x) / track.w)), 1)
+                return True
+        return False
 
     def bar(self, x, y, w, h, frac, color):
         pygame.draw.rect(self.screen, (20, 16, 14), (x, y, w, h), border_radius=3)
@@ -822,7 +846,8 @@ class App:
         def spied(n):  # through the fog the enemy's numbers are only an estimate
             return f"about {5 * round(n / 5)}" if g.fog else str(n)
         rows = [("Cities", f"Athens {count[ATH]}   Sparta {count[SPA]}   neutral {count[NEU]}"),
-                ("Standing", f"Athens {g.score(ATH)}   Sparta {g.score(SPA)}"),
+                ("Standing", f"Athens {g.score(ATH)}   Sparta {g.score(SPA)}"
+                             + (f"   (Athens needs {TARGET[g.scenario]} in 404 BC)" if g.scenario in TARGET else "")),
                 ("Income", f"{g.income(me)} - upkeep {g.upkeep(me)} = {g.income(me) - g.upkeep(me):+d} a season"),
                 ("Sea trade", f"{sum(g.trade_income(c) for c in ports)} talents over "
                               f"{sum(len(g.open_lanes(c)) for c in ports)} open lanes"),
@@ -866,8 +891,8 @@ class App:
         y += 33
         self.button((x, y, half, 28), "Advisor (A)", self.show_advice, not g.winner,
                     tip="Ask what the computer would do first in your place.\nIt sees only what you can see.")
-        self.button((x + half + 6, y, half, 28), "Full screen (F)", self.toggle_fullscreen,
-                    tip="Switch between a window and the full screen.")
+        self.button((x + half + 6, y, half, 28), "Options (M)", self.show_options,
+                    tip="Sound volume, and the full screen.")
 
     def draw_persia_panel(self):
         g, me = self.g, self.g.human
@@ -1117,13 +1142,20 @@ class App:
             tip = f"{what}\nNow level {level} of {top}." + (f"\n{why}" if why else "")
             self.button((x + i * (third + 6), y, third, 26), label, lambda b=b: self.undoable(lambda: g.build(me, c.id, b), "coin"), ok, tip, 13)
 
+    def chronicle(self):
+        """The latest entries of the chronicle that the player may read. With the fog of war on, the other
+        side's envoys, embassies and bribes are its own affair."""
+        g = self.g
+        return [g.log[i] for i in range(max(0, len(g.log) - 240), len(g.log))
+                if not g.fog or g.private.get(i) in (None, g.human)][-60:]
+
     def draw_log(self):
         g = self.g
         x, top, bottom, w = PANEL_X + 14, H - 194, H - 54, PANEL_W - 28
         pygame.draw.line(self.screen, EDGE, (PANEL_X + 8, top - 8), (W - 8, top - 8))
         self.text("Chronicle", (x, top - 4), 13, GOLD, bold=True)
         lines, last = [], None
-        for turn, kind, text in g.log[-60:]:
+        for turn, kind, text in self.chronicle():
             if turn != last:
                 lines.append((turn_date(turn), EDGE, True))
                 last = turn
@@ -1275,6 +1307,29 @@ class App:
             self.button((left + 250 * i, box.bottom - 50, 240, 34), label, lambda cb=callback: self.answer(cb), size=16)
         self.in_dialog = False
 
+    def show_options(self):
+        """Sound and screen (M)."""
+        if not self.dialogs:
+            self.ask("Options", "")
+            self.dialogs[-1]["panel"] = True
+
+    def draw_options(self, d):
+        """Two volume bars and the full-screen switch."""
+        s = self.screen
+        box = pygame.Rect((W - 520) // 2, 230, 520, 272)
+        pygame.draw.rect(s, PARCH, box, border_radius=8)
+        pygame.draw.rect(s, COAST, box, 3, border_radius=8)
+        pygame.draw.rect(s, (176, 156, 112), box.inflate(-12, -12), 1, border_radius=5)
+        self.text(d["title"], (box.centerx, box.y + 22), 25, (120, 36, 28), bold=True, anchor="midtop")
+        self.in_dialog = True
+        for i, (label, key) in enumerate((("Music", "music"), ("Effects", "effects"))):
+            y = box.y + 76 + 40 * i
+            self.text(label, (box.x + 126, y + 4), 16, INK, anchor="topright")
+            self.slider(key, (box.x + 138, y, 330, 28), INK)
+        self.button((box.x + 60, box.y + 208, box.w - 120, 34), "Close", lambda: self.answer(None), size=16)
+        self.button((box.x + 60, box.y + 166, box.w - 120, 34), "Full screen or window  (F)", self.toggle_fullscreen, size=16)
+        self.in_dialog = False
+
     def draw_dialog(self):
         s, d = self.screen, self.dialogs[0]
         if self.sounded is not d:  # each dialog announces itself once, as it comes to the front
@@ -1285,6 +1340,8 @@ class App:
             return self.draw_battle(d["battle"])
         if d.get("summary"):
             return self.draw_summary(d)
+        if d.get("panel"):
+            return self.draw_options(d)
         width, size = (900, 15) if d["wide"] else (640, 16)
         lines = self.wrap(d["text"], size, width - 64)
         height = 78 + len(lines) * (size + 5) + len(d["options"]) * 42 + 12
@@ -1356,14 +1413,11 @@ class App:
                                            ("hard", "Hard", "The enemy's income is a quarter higher.")]),
              ("Fog of war", "fog", [(True, "On", "Enemy garrisons are hidden unless your forces are near."),
                                     (False, "Off", "Every garrison on the map is visible.")]),
-             ("Guide", "guide", [(True, "On", "A short walk through your first season (one player, from 431 BC)."),
+             ("Guide", "guide", [(True, "On", "Lessons through your first two seasons (one player, from 431 BC)."),
                                  (False, "Off", "Straight into the war.")])],
             [("Start", "start", [(key, label, tip) for key, (label, tip) in SCENARIOS.items()]),
              ("Players", "players", [(1, "One", "You against the computer."),
-                                     (2, "Two", "Two players take turns on this computer. Athens moves first.")]),
-             ("Sound", "sound", [("all", "All", "Music and effects (M cycles this during play)."),
-                                 ("effects", "Effects", "Drums, oars and bronze, but no music."),
-                                 ("off", "Off", "Silence.")])]]
+                                     (2, "Two", "Two players take turns on this computer. Athens moves first.")])]]
         for col, rows in enumerate(columns):
             x0 = W // 2 - 430 + col * 450
             for row, (label, key, values) in enumerate(rows):
@@ -1372,11 +1426,14 @@ class App:
                 for i, (value, name, tip) in enumerate(values):
                     self.button((x0 + 116 + i * 96, y, 90, 28), name, lambda k=key, v=value: opts.update({k: v}),
                                 tip=tip, fill=(134, 104, 36) if opts[key] == value else BTN)
+        for row, (label, key) in enumerate((("Music", "music"), ("Effects", "effects")), 2):  # under Start and Players
+            self.text(label, (W // 2 + 124, 467 + row * 34), 15, DIM, anchor="topright")
+            self.slider(key, (W // 2 + 136, 462 + row * 34, 282, 28))
         if self.tick % 30 == 1:  # look for saved wars now and then, not on every frame
             self.saves = any(self.slot_label(slot) for slot in range(SLOTS + 1))
         if self.saves:
-            self.button((W // 2 - 140, 580, 280, 36), "Load a saved war", self.show_load, size=17)
-        self.text("A season is one turn. Twenty-seven years. One Greece.", (W // 2, 632), 15, DIM, italic=True, anchor="midtop")
+            self.button((W // 2 - 140, 612, 280, 36), "Load a saved war", self.show_load, size=17)
+        self.text("A season is one turn. Twenty-seven years. One Greece.", (W // 2, 664), 15, DIM, italic=True, anchor="midtop")
         self.text("F: full screen", (W - 16, H - 26), 13, DIM, anchor="topright")
 
     def draw_cover(self):
@@ -1398,6 +1455,8 @@ class App:
                     lambda: self.begin_seat(side), size=18, fill=SIDE_COL[side])
 
     def guide_steps(self):
+        """The lessons of the guided opening: (what to say, what to point at, how to tell it has been done).
+        A lesson with no test is only read. One with a test moves on by itself when the player does the thing."""
         g, me = self.g, self.g.human
         home = g.cities["athens" if me == ATH else "sparta"]
         hx, hy = self.scr(self.pos[home.id])
@@ -1409,34 +1468,85 @@ class App:
                  "army at Megara or Thebes and ravage Attica each summer; take what you can reach by road - "
                  "Plataea is close - and court Persia when the King begins to pay, in 412 BC.",
         }[me]
+        def around(cid):
+            x, y = self.scr(self.pos[cid])
+            return pygame.Rect(x - 30, y - 28, 60, 56)
+        panel = pygame.Rect(PANEL_X + 4, TOP + 48, PANEL_W - 8, 470)
+        sieged = next((c for c in g.cities.values() if any(c.land(sd) for sd in SIDES if sd != c.owner)), None)
+        friend = max((c for c in g.cities.values() if c.owner == NEU), key=lambda c: c.favor[me], default=None)
+        fleet = {
+            ATH: ("THE FLEET  Triremes are your strength. Added to a force they carry two land units a squadron along "
+                  "the sea lanes (the white dashes). Sent against an enemy port they blockade it and stop its trade; "
+                  "a weaker fleet stays in harbour rather than fight. Select Athens, press Fleet, and click a "
+                  "red-ringed port such as Corinth.", None, lambda: any(c.spent[me]["tri"] for c in g.cities.values())),
+            SPA: ("THE FLEET  At sea you are the weaker side. A fleet that is outmatched stays in its own harbour, "
+                  "safe but blockaded, and Athens will close your ports to trade. Triremes also carry troops, two "
+                  "land units a squadron, along the sea lanes (the white dashes). Build ships when you can pay for "
+                  "them: Persian silver will help, later.", None, None),
+        }[me]
         return [
             ("It is the summer of 431 BC. Each season you give your orders, then end the season, and the enemy "
              "moves. Up here are your silver and what you gain each season, your manpower, and on the right the "
              "morale of both peoples.", pygame.Rect(2, 2, W - 4, TOP - 4), None),
-            (f"Click {home.name}, your capital.", pygame.Rect(hx - 30, hy - 28, 60, 56),
-             lambda: self.selected == home.id),
+            (f"Click {home.name}, your capital.", around(home.id), lambda: self.selected == home.id),
             ("The panel shows the city: its walls and income, its commanders, and every unit here. 'Army' and "
              "'Fleet' pick units to send; - and + fine-tune. Pick some units now.",
              pygame.Rect(PANEL_X + 4, TOP + 48, PANEL_W - 8, 330), lambda: any(self.pick.values())),
             ("Rings mark where that force can go this season: green is friendly ground, red means a fight, and "
              "you are shown the odds before you commit. Click a ringed city - or press Esc to keep them at home.",
              MAP_RECT.inflate(-6, -6), lambda: not any(self.pick.values())),
-            ("With one of your own cities selected you can also recruit units and build walls, an agora or "
-             "barracks; hover over any button to see what it does. Click empty sea for the overview, where "
-             "Tribute, Diplomacy and the Council are.", pygame.Rect(PANEL_X + 4, TOP + 48, PANEL_W - 8, 470), None),
+            ("RAISING TROOPS  With one of your own cities selected you can recruit units (manpower caps your land "
+             "units) and build walls, an agora or barracks; hover over a button to see what it does. Select one of "
+             "your cities and raise a unit now.", panel,
+             lambda: any(c.recruited for c in g.cities.values() if c.owner == me)),
             (advice, None, None),
-            ("Turn the mouse wheel over the map to zoom in on crowded regions, and drag with the right button to "
-             "move around. When you are ready, press Space to end the season and watch the enemy move.",
-             pygame.Rect(PANEL_X + 10, H - 48, PANEL_W - 20, 42), None),
+            ((f"SIEGES  The red ring round {sieged.name} is a siege: an army has shut the defenders inside their "
+              f"walls. Click {sieged.name}.", around(sieged.id), lambda: self.selected == sieged.id) if sieged else
+             ("SIEGES  A red ring round a city marks a siege: an army has shut the defenders inside their walls. "
+              "(No city is besieged at this moment.)", None, None)),
+            ("A besieged city's panel shows its supplies. Sealed off by land - and by sea too, if it is a port - it "
+             "loses supplies every season and surrenders when they run out. The besieger may instead assault the "
+             "walls: quicker, and bloodier. Besiegers who cannot seal a city off suffer in winter.", panel, None),
+            fleet,
+            ("ENVOYS  Grey cities are neutral. Click one" + (f" - {friend.name} leans your way already -" if friend else "")
+             + " and its panel shows its goodwill toward each side. Envoys (100 talents) raise yours, and at 100 the "
+             "city joins you with all its troops. Send envoys now, if you can spare the silver.", None,
+             lambda: any(me in c.envoys for c in g.cities.values())),
+            ("FACTIONS  In every city democrats favour Athens and oligarchs Sparta. The share your friends hold is "
+             "the city's loyalty: below 40 it falls into civil strife, below 30 it may change sides. The Fund button "
+             "in a city's panel pays your party there - in your own cities, or in enemy cities your forces are next "
+             "to. Heavy tribute brings in silver and drains loyalty.", None, None),
+            ("YOUR ADVISOR  Not sure what to do next? Press A, or Advisor in the overview (click empty sea to see "
+             "it). He names the one order the computer would give in your place, and 'Show me' takes you to it. "
+             "Ask him now.", None, lambda: "advice" in self.did),
+            ("When your orders are given, press Space to end the season and watch the enemy move. A gold dot marks a "
+             "force you moved earlier and have left idle; Tab finds the next one.",
+             pygame.Rect(PANEL_X + 10, H - 48, PANEL_W - 20, 42), lambda: g.turn > 0),
+            ("A new season. The map has just replayed what the enemy was seen to do, and the Chronicle here keeps "
+             "every report (the mouse wheel scrolls it). Winter is hard on campaigns: fleets sail two sea lanes "
+             "instead of three, and armies camped before a city they cannot seal off lose men.",
+             pygame.Rect(PANEL_X + 6, H - 204, PANEL_W - 12, 154), None),
+            ("HOW THE WAR IS WON  These bars are the morale of the two peoples. Lost battles, lost cities and "
+             "ravaged land wear it down, and a people with none left gives up. You win by taking the enemy's "
+             "capital, by breaking his morale, or by holding the stronger standing when the war ends in 404 BC.",
+             pygame.Rect(PANEL_X + 4, 2, PANEL_W - 8, TOP - 4), None),
+            ("AT HOME  Click empty sea for the overview. Council shows which party leads at home - the war party "
+             "raises units more cheaply, the peace party restores morale - and Diplomacy offers the enemy peace on "
+             "terms. Open one of them.", None, lambda: bool(self.did & {"council", "diplomacy"})),
+            ("HISTORY  Every city and commander has a short true history: press History beside a city's name, or "
+             "click a commander's name. Turn the mouse wheel over the map to zoom, and press H for the rules at "
+             "any time. The war is yours.", None, None),
         ]
 
     def draw_guide(self):
-        """The first-turn guide: a coach's note at the foot of the map, pointing at what it describes."""
+        """The guided opening: a coach's note at the foot of the map, pointing at what it describes."""
         s, steps = self.screen, self.guide_steps()
         text, target, done = steps[self.guide]
-        if done and done():
-            self.guide = self.guide + 1 if self.guide + 1 < len(steps) else None
-            return
+        if self.guide_met is None:  # a task already done when its lesson comes up: the lesson is read, not skipped
+            self.guide_met = bool(done and done())
+        task = bool(done) and not self.guide_met
+        if task and done():
+            return self.guide_next()
         if target:
             pygame.draw.rect(s, GOLD, target, 2 + (self.tick // 12) % 2, border_radius=6)
         lines = self.wrap(text, 14, 520)
@@ -1447,12 +1557,15 @@ class App:
         for i, ln in enumerate(lines):
             self.text(ln, (box.x + 18, box.y + 26 + 19 * i), 14, INK)
         last = self.guide + 1 == len(steps)
-        if done is None or last:
-            self.button((box.right - 196, box.bottom - 32, 86, 24), "Done" if last else "Next", self.guide_next, size=13)
+        self.button((box.right - 196, box.bottom - 32, 86, 24), "Done" if last else "Skip" if task else "Next",
+                    self.guide_next, size=13)
         self.button((box.right - 104, box.bottom - 32, 90, 24), "End guide", lambda: setattr(self, "guide", None), size=13)
 
     def guide_next(self):
-        self.guide = self.guide + 1 if self.guide + 1 < len(self.guide_steps()) else None
+        steps = self.guide_steps()
+        self.guide = self.guide + 1 if self.guide + 1 < len(steps) else None
+        done = steps[self.guide][2] if self.guide is not None else None
+        self.guide_met = bool(done and done())  # judged as the lesson comes up, before the player can act on it
 
     # ---- orders -------------------------------------------------------------------------
 
@@ -1541,6 +1654,7 @@ class App:
         g, me, foe = self.g, self.g.human, other(self.g.human)
         if self.dialogs or self.play or self.rewind or self.cover or g.winner:
             return
+        self.did.add("advice")
         advice = ai.advise(g, me)
         if advice is None:
             return self.ask("Your advisor", "I see nothing more worth doing this season. End it, and we shall see "
@@ -1605,6 +1719,7 @@ class App:
         g, me = self.g, self.g.human
         if self.dialogs or g.winner:
             return
+        self.did.add("council")
         council, now = events.COUNCIL[me], g.party[me]
         then = "peace" if now == "war" else "war"
         text = (f"The {now} party leads the {council}, and {events.party_leader(g, me)} speaks for it.\n\n"
@@ -1622,6 +1737,7 @@ class App:
         g, me, foe = self.g, self.g.human, other(self.g.human)
         if self.dialogs or g.winner:
             return
+        self.did.add("diplomacy")
         if not g.at_war:
             return self.ask("Diplomacy", f"You are at peace with {foe} until {turn_date(g.truce_until).lower()}. "
                                          f"Sending a force against her cities or fleets will break it.")
@@ -1715,6 +1831,7 @@ class App:
         self.select(None)
         self.take_seats()
         self.guide = 0 if opts["guide"] and not two and opts["start"] == "431" else None
+        self.guide_met, self.did = None, set()
         if opts["start"] in INTRO:
             self.ask(*INTRO[opts["start"]], sound="event")
         self.queue_events()
@@ -1818,7 +1935,7 @@ class App:
                             f"for units that are meant to stay; Tab steps through those still waiting.)",
                             [("End the season anyway", lambda: self.end_turn(sure=True)),
                              ("Show me", self.next_idle)])
-        self.guide, self.undo = None, []
+        self.undo = []
         self.sounds.play("gong")
         self.scroll = 0
         if len(g.players) == 2:
@@ -1998,6 +2115,8 @@ class App:
 
     def click(self, pos, button):
         modal = bool(self.dialogs)
+        if button == 1 and self.slide(pos):
+            return
         if self.play and not modal:  # any click hurries the replay to its end
             return self.end_playback()
         for rect, action, in_dialog in reversed(self.buttons):
@@ -2029,6 +2148,8 @@ class App:
             return self.toggle_fullscreen()
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             self.click(event.pos, 1)
+        elif event.type == pygame.MOUSEMOTION and event.buttons[0] and self.slide(event.pos):
+            pass  # a volume bar is being dragged
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 3:
             self.drag = [event.pos, self.cam, False]  # a right click, unless the mouse moves: then a drag
         elif event.type == pygame.MOUSEMOTION and self.drag and self.g:
@@ -2074,7 +2195,7 @@ class App:
             elif event.key == pygame.K_u or (event.key == pygame.K_z and event.mod & (pygame.KMOD_CTRL | pygame.KMOD_META)):
                 self.undo_last()
             elif event.key == pygame.K_m:
-                self.options["sound"] = {"all": "effects", "effects": "off", "off": "all"}[self.options["sound"]]
+                self.show_options()
             elif event.key == pygame.K_TAB:
                 self.next_idle()
             elif event.key in (pygame.K_PLUS, pygame.K_EQUALS, pygame.K_KP_PLUS):
@@ -2094,10 +2215,9 @@ class App:
             pass  # there is no real window to change (a test running without a display)
 
     def draw(self):
-        self.buttons, self.tip = [], None
+        self.buttons, self.sliders, self.tip = [], [], None
         self.mouse = pygame.mouse.get_pos()
-        self.sounds.on = self.options["sound"] != "off"
-        self.sounds.music(self.options["sound"] == "all")
+        self.sounds.levels(self.options["music"], self.options["effects"])
         if not self.g:
             self.draw_title()
         elif self.cover and not self.dialogs:
@@ -2109,7 +2229,7 @@ class App:
             self.draw_map()
             self.draw_top()
             self.draw_panel()
-            if self.guide is not None and not self.dialogs and not self.play and self.g.turn == 0:
+            if self.guide is not None and not self.dialogs and not self.play:
                 self.draw_guide()
         if self.dialogs:
             self.tip = None

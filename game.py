@@ -67,7 +67,7 @@ class City:
 
 
 class Game:
-    VERSION = 7  # bump when saved games from older rules can no longer be loaded
+    VERSION = 8  # bump when saved games from older rules can no longer be loaded
     HANDICAP = {"easy": 0.8, "normal": 1.0, "hard": 1.25}  # the AI side's income on each difficulty
 
     def __init__(self, human=None, seed=None, difficulty="normal", fog=True, players=None, scenario="431"):
@@ -100,6 +100,7 @@ class Game:
         self.embassies = set()                 # sides that have sent gifts to Sardis this season
         self.last_offer = {}                   # turn of each side's last peace proposal
         self.log = []
+        self.private = {}                      # chronicle entries one side alone may read: place in the log -> side
         self.winner = None
         self.win_reason = ""
         self.party = {s: "war" for s in SIDES}       # which party leads each city's councils
@@ -148,7 +149,10 @@ class Game:
     def at_war(self):
         return self.truce_until is None
 
-    def say(self, text, kind="note"):
+    def say(self, text, kind="note", only=None):
+        """Add to the chronicle. `only` names the one side that may read it while the fog of war is on."""
+        if only:
+            self.private[len(self.log)] = only
         self.log.append((self.turn, kind, text))
 
     def _shift_morale(self, side, delta):
@@ -539,11 +543,11 @@ class Game:
         c.favor[other(side)] = max(0, c.favor[other(side)] - 8)
         if cid == "argos" and self.turn < ARGOS_TREATY_TURN and c.favor[side] > 90:
             c.favor[side] = 90
-            self.say("Argos hears the envoys kindly, but is bound by her peace with Sparta until 421 BC.")
+            self.say("Argos hears the envoys kindly, but is bound by her peace with Sparta until 421 BC.", only=side)
         elif c.favor[side] >= 100:
             self.join(c, side)
         else:
-            self.say(f"{side} envoys are heard at {c.name} (goodwill {c.favor[side]} of 100).")
+            self.say(f"{side} envoys are heard at {c.name} (goodwill {c.favor[side]} of 100).", only=side)
 
     def in_reach(self, side, c):
         """Does this side have troops or ships at the city, or next to it by road or sea lane?"""
@@ -569,7 +573,8 @@ class Game:
         c.funded.add(side)
         swing = self.rng.randint(8, 14)
         c.loyalty = max(0, min(100, c.loyalty + (swing if c.owner == side else -swing)))
-        self.say(f"{side} silver strengthens the {PARTY[side]} of {c.name}.")
+        # silver spent in the enemy's own city does not go unnoticed there; anywhere else it is the payer's secret
+        self.say(f"{side} silver strengthens the {PARTY[side]} of {c.name}.", only=None if c.owner == other(side) else side)
 
     def can_embassy(self, side):
         if side in self.embassies:
@@ -586,7 +591,7 @@ class Game:
         self.persia[side] = max(self.persia[side], min(ceiling, self.persia[side] + self.rng.randint(10, 18)))
         self.persia[other(side)] = max(0, self.persia[other(side)] - 6)
         waiting = " The King is content to watch the Greeks fight, for now." if self.turn < PERSIA_OPENS else ""
-        self.say(f"{side} envoys bring gifts to the satrap at Sardis (goodwill {self.persia[side]}).{waiting}")
+        self.say(f"{side} envoys bring gifts to the satrap at Sardis (goodwill {self.persia[side]}).{waiting}", only=side)
 
     def join(self, c, side):
         for u in ALL_UNITS:
@@ -1155,9 +1160,16 @@ class Game:
             return
         if self.turn >= LAST_TURN:
             a, s = self.score(ATH), self.score(SPA)
-            self.winner = ATH if a >= s else SPA
-            self.win_reason = (f"After twenty-seven years the exhausted cities make peace. "
-                               f"{self.winner} emerges the stronger (standing {a} to {s}).")
+            need = scenarios.TARGET.get(self.scenario)
+            if need:  # a start so late that Athens is judged against her real fate, not against Sparta
+                self.winner = ATH if a >= need else SPA
+                self.win_reason = f"The war ends with Athens unconquered and her standing at {a}. " + (
+                    "She has outlasted the war that destroyed her." if a >= need else
+                    f"Too little of her empire is left (she needed {need}): Sparta has won.")
+            else:
+                self.winner = ATH if a >= s else SPA
+                self.win_reason = (f"After twenty-seven years the exhausted cities make peace. "
+                                   f"{self.winner} emerges the stronger (standing {a} to {s}).")
             return
         self.turn += 1
         for c in self.cities.values():
